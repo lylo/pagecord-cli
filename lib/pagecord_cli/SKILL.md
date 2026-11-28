@@ -92,7 +92,7 @@ pagecord custom-code update --css blog.css
 
 Undoing is `pagecord custom-code update --css blog.css.orig`; tell the user.
 
-Pagecord rejects CSS that is over 16KB, nested (`.post { .title { } }`), or
+Pagecord rejects CSS that is over 32KB, nested (`.post { .title { } }`), or
 `@import`s anything but HTTPS Google Fonts or Bunny Fonts. A rejected update
 changes nothing. Custom properties, `@supports` and `@layer` are fine.
 
