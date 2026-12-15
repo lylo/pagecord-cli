@@ -3,6 +3,32 @@
 require_relative "test_helper"
 
 class PostFileTest < Minitest::Test
+  include AsciiLocale
+
+  def test_markdown_is_read_as_utf8_whatever_the_locale
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "hello.md")
+      File.write(file, "---\ntitle: Café\n---\nUp ↑\n")
+
+      post_file = with_ascii_locale { PagecordCLI::PostFile.new(file) }
+
+      assert_equal "Café", post_file.params[:title]
+      assert_equal "Up ↑\n", post_file.body
+    end
+  end
+
+  def test_front_matter_is_read_after_a_byte_order_mark
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "hello.md")
+      File.write(file, "\uFEFF---\npagecord_token: abc123\n---\nBody\n")
+
+      post_file = PagecordCLI::PostFile.new(file)
+
+      assert_equal "abc123", post_file.token_for("olly")
+      assert_equal "Body\n", post_file.body
+    end
+  end
+
   def test_markdown_metadata_matches_obsidian_plugin
     Dir.mktmpdir do |dir|
       file = File.join(dir, "hello.md")

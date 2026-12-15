@@ -27,7 +27,7 @@ module PagecordCLI
     attr_reader :argv, :config, :input, :output, :error, :options
 
     def initialize(argv, config: Config.new, input: $stdin, output: $stdout, error: $stderr)
-      @argv = argv.dup
+      @argv = argv.map { |argument| utf8(argument) }
       @config = config
       @input = input
       @output = output
@@ -36,6 +36,7 @@ module PagecordCLI
     end
 
     def run
+      raise Error, "Arguments must be valid UTF-8" unless argv.all?(&:valid_encoding?)
       return help if argv.empty? || %w[help -h --help].include?(argv.first)
       return version if %w[version -v --version].include?(argv.first)
 
@@ -59,7 +60,7 @@ module PagecordCLI
       end
     rescue Client::Error => e
       fail_with(api_error_message(e))
-    rescue Error, Config::Error, OptionParser::ParseError, Errno::ENOENT => e
+    rescue Error, Config::Error, PostFile::Error, OptionParser::ParseError, SystemCallError => e
       fail_with(e.message)
     rescue Interrupt
       error.puts
@@ -413,8 +414,16 @@ module PagecordCLI
         )
       end
 
+      def utf8(argument)
+        no_locale = [ Encoding::US_ASCII, Encoding::BINARY ].include?(argument.encoding)
+        no_locale ? argument.dup.force_encoding("UTF-8") : argument.encode("UTF-8")
+      end
+
       def read_file(flag, path)
-        File.read(path)
+        content = File.read(path, encoding: "BOM|UTF-8")
+        raise Error, "#{path} is not valid UTF-8" unless content.valid_encoding?
+
+        content
       rescue SystemCallError
         raise Error, path.match?(/[{<]/) ? "--#{flag} takes a file path, not the content itself" : "Could not read #{path}"
       end

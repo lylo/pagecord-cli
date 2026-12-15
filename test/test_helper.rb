@@ -127,3 +127,22 @@ module ClientSwap
     PagecordCLI.const_set(:Client, original)
   end
 end
+
+module AsciiLocale
+  def with_ascii_locale
+    original = Encoding.default_external
+    silence_warnings { Encoding.default_external = Encoding::US_ASCII }
+    yield
+  ensure
+    silence_warnings { Encoding.default_external = original }
+  end
+
+  private
+
+    def silence_warnings
+      verbose, $VERBOSE = $VERBOSE, nil
+      yield
+    ensure
+      $VERBOSE = verbose
+    end
+end

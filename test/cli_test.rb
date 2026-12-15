@@ -4,6 +4,7 @@ require_relative "test_helper"
 
 class CLITest < Minitest::Test
   include ClientSwap
+  include AsciiLocale
 
   def test_login_saves_blog_with_base_url
     with_fake_client do
@@ -507,6 +508,155 @@ class CLITest < Minitest::Test
       end
     end
   end
+
+  def test_custom_code_update_reads_utf8_whatever_the_locale
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        body = File.join(dir, "body.html")
+        File.write(body, "<a>↑</a>")
+
+        status = with_ascii_locale do
+          PagecordCLI::CLI.new(
+            [ "custom-code", "update", "--body-html", body ], config: config, output: StringIO.new
+          ).run
+        end
+
+        assert_equal 0, status
+        assert_equal({ "custom_body_html" => "<a>↑</a>" }, FakeClient.requests.last.args.first)
+      end
+    end
+  end
+
+  def test_custom_code_update_rejects_a_file_that_is_not_utf8
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        body = File.join(dir, "body.html")
+        File.binwrite(body, "caf\xE9")
+        error = StringIO.new
+
+        status = PagecordCLI::CLI.new(
+          [ "custom-code", "update", "--body-html", body ], config: config, error: error
+        ).run
+
+        assert_equal 1, status
+        assert_equal "#{body} is not valid UTF-8\n", error.string
+        assert_empty FakeClient.requests
+      end
+    end
+  end
+
+  def test_publish_rejects_a_file_that_is_not_utf8
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        file = File.join(dir, "post.md")
+        File.binwrite(file, "caf\xE9")
+        error = StringIO.new
+
+        status = PagecordCLI::CLI.new([ "publish", file ], config: config, error: error).run
+
+        assert_equal 1, status
+        assert_equal "#{file} is not valid UTF-8\n", error.string
+        assert_empty FakeClient.requests
+      end
+    end
+  end
+
+  def test_arguments_are_read_as_utf8_whatever_the_locale
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        titles = [
+          "Café".dup.force_encoding("US-ASCII"),
+          "Café".b,
+          "Café".encode("ISO-8859-1")
+        ]
+
+        titles.each do |title|
+          status = PagecordCLI::CLI.new(
+            [ "post", "update", "abc123", "--title", title ], config: config, output: StringIO.new
+          ).run
+
+          assert_equal 0, status
+          assert_equal({ title: "Café" }, FakeClient.requests.last.args.last)
+        end
+      end
+    end
+  end
+
+  def test_arguments_that_are_not_utf8_are_rejected
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        error = StringIO.new
+
+        status = PagecordCLI::CLI.new(
+          [ "post", "update", "abc123", "--title", "caf\xE9" ], config: config, error: error
+        ).run
+
+        assert_equal 1, status
+        assert_equal "Arguments must be valid UTF-8\n", error.string
+        assert_empty FakeClient.requests
+      end
+    end
+  end
+
+  def test_custom_code_update_drops_a_byte_order_mark
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        css = File.join(dir, "blog.css")
+        File.write(css, "\uFEFFbody { color: blue }")
+
+        PagecordCLI::CLI.new(
+          [ "custom-code", "update", "--css", css ], config: config, output: StringIO.new
+        ).run
+
+        assert_equal({ "custom_css" => "body { color: blue }" }, FakeClient.requests.last.args.first)
+      end
+    end
+  end
+
+  def test_publish_reports_a_directory
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        error = StringIO.new
+
+        status = PagecordCLI::CLI.new([ "publish", dir ], config: config, error: error).run
+
+        assert_equal 1, status
+        assert_includes error.string, "Is a directory"
+      end
+    end
+  end
+
+  def test_publish_reports_an_unsupported_binary_file
+    with_fake_client do
+      Dir.mktmpdir do |dir|
+        config = PagecordCLI::Config.new(File.join(dir, ".pagecord.yml"))
+        config.save_blog("olly", api_key: "secret")
+        photo = File.join(dir, "photo.jpg")
+        File.binwrite(photo, "\xFF\xD8\xFF")
+        error = StringIO.new
+
+        status = PagecordCLI::CLI.new([ "publish", photo ], config: config, error: error).run
+
+        assert_equal 1, status
+        assert_equal "Unsupported file type: #{photo}\n", error.string
+      end
+    end
+  end
+
   def test_custom_code_update_reports_an_unreadable_file
     with_fake_client do
       Dir.mktmpdir do |dir|

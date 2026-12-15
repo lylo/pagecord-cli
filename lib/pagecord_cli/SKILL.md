@@ -69,6 +69,8 @@ runs update that same post. Front matter can set `title`, `slug`, `tags`,
 `![alt](photo.jpg "Caption")` are uploaded with their alt text and
 optional caption.
 
+Every file you pass to the CLI must be saved as UTF-8.
+
 ## Restyling a blog
 
 Read https://help.pagecord.com/custom-css before the first CSS change. It

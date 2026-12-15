@@ -6,6 +6,8 @@ require "digest"
 
 module PagecordCLI
   class PostFile
+    class Error < StandardError; end
+
     MARKDOWN_EXTENSIONS = [ ".md", ".markdown" ].freeze
     HTML_EXTENSIONS = [ ".html", ".htm" ].freeze
     FRONT_MATTER = /\A---[ \t]*\n(.*?)\n---[ \t]*\n?/m
@@ -15,7 +17,9 @@ module PagecordCLI
 
     def initialize(path)
       @path = path
-      @content = File.read(path)
+      @content = File.read(path, encoding: "BOM|UTF-8")
+      raise Error, "#{path} is not valid UTF-8" if supported? && !content.valid_encoding?
+
       @metadata, @body = extract_metadata
     end
 

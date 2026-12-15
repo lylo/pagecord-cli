@@ -75,10 +75,10 @@ pagecord post delete TOKEN          # add --permanent to skip the bin
 
 `pagecord page` takes the same commands. Lists are paged 15 at a time; pass
 `--page N` for more. `--content-file` sends Markdown when the file ends `.md`,
-and HTML otherwise. Other flags: `--title`, `--status draft|published`,
-`--slug`, `--published-at`, `--tags`, `--canonical-url`, `--link-url` (posts
-only), `--locale` and `--hidden`/`--no-hidden`. `--json` prints the full
-response.
+and HTML otherwise. Every file you pass must be saved as UTF-8. Other flags:
+`--title`, `--status draft|published`, `--slug`, `--published-at`, `--tags`,
+`--canonical-url`, `--link-url` (posts only), `--locale` and
+`--hidden`/`--no-hidden`. `--json` prints the full response.
 
 ## Agent skill
 
